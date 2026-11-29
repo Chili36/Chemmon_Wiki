@@ -93,6 +93,9 @@ WIKI_SELECTOR_MODEL=claude-haiku-5-5
 WIKI_ANSWERER_MODEL=claude-sonnet-5-5
 ```
 
+To keep the service's spend apart from the content review's, also set `WIKI_ANTHROPIC_API_KEY`.
+The selector and answerer then use that key, and the content review keeps `ANTHROPIC_API_KEY`.
+
 Sonnet 5.5 answer calls default to 8,192 output tokens, shared between thinking
 and the answer. A token-limited response is retried once with up to 16,384
 tokens; usage and timing include both attempts. Streaming retries are allowed

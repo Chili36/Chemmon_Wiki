@@ -11,16 +11,30 @@ from typing import Any
 
 import anthropic
 
-_client: anthropic.Anthropic | None = None
+SERVICE_KEY_ENV = "WIKI_ANTHROPIC_API_KEY"   # selector and answerer; optional
+SHARED_KEY_ENV = "ANTHROPIC_API_KEY"         # content review, and the service when it has no key of its own
+
+_clients: dict[str, anthropic.Anthropic] = {}
+
+
+def _client(*key_envs: str) -> anthropic.Anthropic:
+    """A client for the first of these variables that is set; one client per key."""
+    api_key = next((os.environ[name] for name in key_envs if os.environ.get(name)), None)
+    if not api_key:
+        raise ValueError(f"{' or '.join(key_envs)} is not set (required for provider 'anthropic')")
+    if api_key not in _clients:
+        _clients[api_key] = anthropic.Anthropic(api_key=api_key)
+    return _clients[api_key]
 
 
 def native_client() -> anthropic.Anthropic:
-    global _client
-    if _client is None:
-        if not os.environ.get("ANTHROPIC_API_KEY"):
-            raise ValueError("ANTHROPIC_API_KEY is not set (required for provider 'anthropic')")
-        _client = anthropic.Anthropic()
-    return _client
+    """The selector's and answerer's client: their own key if set, otherwise the shared one."""
+    return _client(SERVICE_KEY_ENV, SHARED_KEY_ENV)
+
+
+def review_client() -> anthropic.Anthropic:
+    """The content review's client: always the shared key, so its spend stays off the service key."""
+    return _client(SHARED_KEY_ENV)
 
 
 def json_schema_format(schema: dict[str, Any]) -> dict[str, Any]:
