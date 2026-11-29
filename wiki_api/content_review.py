@@ -376,8 +376,8 @@ def build_request(root: Path, change: PageChange, model: str, effort: str = DEFA
 def call_model(request: dict, client: Any = None) -> tuple[dict, dict]:
     """Send one review request; return (parsed answer, usage). Raises ReviewError if it did not complete."""
     if client is None:
-        from wiki_api.anthropic_native import native_client
-        client = native_client()
+        from wiki_api.anthropic_native import review_client
+        client = review_client()
     with client.messages.stream(**request) as stream:
         message = stream.get_final_message()
     if message.stop_reason != "end_turn":
