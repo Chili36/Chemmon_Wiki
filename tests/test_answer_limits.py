@@ -26,15 +26,16 @@ def chunks(text=ANSWER, reason="stop", output=30):
     ])
 
 
-def answerer(*responses, **kwargs):
+def answerer(*responses, model_id="claude-sonnet-5-5", **kwargs):
     client = MagicMock()
     client.chat.completions.create.side_effect = responses
-    return WikiAnswerer(client=client, model_id="claude-sonnet-5-5", **kwargs), client
+    return WikiAnswerer(client=client, model_id=model_id, **kwargs), client
 
 
 @pytest.mark.parametrize("partial", ["", '{"answer":"cut off', ANSWER])
-def test_retry_discards_token_limited_response_and_counts_both_calls(partial):
-    runner, client = answerer(response(partial, "length", 8192), response())
+@pytest.mark.parametrize("model_id", ["claude-sonnet-5-5", "claude-haiku-5-5"])
+def test_retry_discards_token_limited_response_and_counts_both_calls(partial, model_id):
+    runner, client = answerer(response(partial, "length", 8192), response(), model_id=model_id)
     result = runner.run("question", [])
     assert result.answer == "Complete answer."
     calls = client.chat.completions.create.call_args_list
@@ -47,15 +48,17 @@ def test_retry_discards_token_limited_response_and_counts_both_calls(partial):
     assert [c["stop_reason"] for c in result.timing_summary["per_call"]] == ["length", "stop"]
 
 
-def test_second_token_limit_fails_without_returning_partial_answer():
-    runner, client = answerer(response("", "length"), response(ANSWER, "max_tokens"))
+@pytest.mark.parametrize("model_id", ["claude-sonnet-5-5", "claude-haiku-5-5"])
+def test_second_token_limit_fails_without_returning_partial_answer(model_id):
+    runner, client = answerer(response("", "length"), response(ANSWER, "max_tokens"), model_id=model_id)
     with pytest.raises(RuntimeError, match="output limit"):
         runner.run("question", [])
     assert client.chat.completions.create.call_count == 2
 
 
-def test_retry_ceiling_is_bounded_and_explicit_budget_is_respected():
-    runner, client = answerer(response("", "length"), max_tokens=16384)
+@pytest.mark.parametrize("model_id", ["claude-sonnet-5-5", "claude-haiku-5-5"])
+def test_retry_ceiling_is_bounded_and_explicit_budget_is_respected(model_id):
+    runner, client = answerer(response("", "length"), max_tokens=16384, model_id=model_id)
     with pytest.raises(RuntimeError, match="output limit"):
         runner.run("question", [])
     assert client.chat.completions.create.call_count == 1
@@ -76,8 +79,9 @@ def test_empty_success_response_is_not_returned_as_an_answer():
         runner.run("question", [])
 
 
-def test_stream_retries_only_before_visible_text_and_counts_thinking_attempt():
-    runner, client = answerer(chunks("", "length", 8192), chunks())
+@pytest.mark.parametrize("model_id", ["claude-sonnet-5-5", "claude-haiku-5-5"])
+def test_stream_retries_only_before_visible_text_and_counts_thinking_attempt(model_id):
+    runner, client = answerer(chunks("", "length", 8192), chunks(), model_id=model_id)
     events = list(runner.stream("question", []))
     assert "".join(e["text"] for e in events if e["type"] == "delta") == ANSWER
     result = events[-1]["result"]
@@ -88,8 +92,9 @@ def test_stream_retries_only_before_visible_text_and_counts_thinking_attempt():
     assert [c.kwargs["max_tokens"] for c in client.chat.completions.create.call_args_list] == [8192, 16384]
 
 
-def test_stream_with_visible_truncation_never_returns_success_or_appends_a_retry():
-    runner, client = answerer(chunks('{"answer":"partial', "length"))
+@pytest.mark.parametrize("model_id", ["claude-sonnet-5-5", "claude-haiku-5-5"])
+def test_stream_with_visible_truncation_never_returns_success_or_appends_a_retry(model_id):
+    runner, client = answerer(chunks('{"answer":"partial', "length"), model_id=model_id)
     events = []
     with pytest.raises(RuntimeError, match="output limit"):
         for event in runner.stream("question", []):
@@ -98,8 +103,9 @@ def test_stream_with_visible_truncation_never_returns_success_or_appends_a_retry
     assert client.chat.completions.create.call_count == 1
 
 
-def test_stream_stops_after_one_retry_when_thinking_exhausts_both_attempts():
-    runner, client = answerer(chunks("", "length"), chunks("", "length"))
+@pytest.mark.parametrize("model_id", ["claude-sonnet-5-5", "claude-haiku-5-5"])
+def test_stream_stops_after_one_retry_when_thinking_exhausts_both_attempts(model_id):
+    runner, client = answerer(chunks("", "length"), chunks("", "length"), model_id=model_id)
     with pytest.raises(RuntimeError, match="output limit"):
         list(runner.stream("question", []))
     assert client.chat.completions.create.call_count == 2
@@ -111,7 +117,8 @@ def test_stream_without_a_completion_status_is_not_successful():
         list(runner.stream("question", []))
 
 
-def test_truncated_stream_endpoint_emits_error_and_never_done(monkeypatch):
+@pytest.mark.parametrize("model_id", ["claude-sonnet-5-5", "claude-haiku-5-5"])
+def test_truncated_stream_endpoint_emits_error_and_never_done(monkeypatch, model_id):
     import wiki_api.app as app_module
     from wiki_api.page_selector import PageSelectionResult
 
@@ -120,7 +127,7 @@ def test_truncated_stream_endpoint_emits_error_and_never_done(monkeypatch):
         token_summary={"calls": 0, "total_tracked_tokens": 0}, timing_summary={},
     )
     selector = SimpleNamespace(max_pages=6, model_id="test-selector", run=lambda _: selection)
-    runner, _ = answerer(chunks('{"answer":"partial', "length"))
+    runner, _ = answerer(chunks('{"answer":"partial', "length"), model_id=model_id)
     monkeypatch.setattr(app_module, "selector_runner", selector)
     monkeypatch.setattr(app_module, "answerer_runner", runner)
 
@@ -132,3 +139,13 @@ def test_truncated_stream_endpoint_emits_error_and_never_done(monkeypatch):
     assert "event: error" in result.text
     assert "output limit" in result.text
     assert "event: done" not in result.text
+
+
+def test_haiku55_answer_above_previous_output_limit():
+    runner, client = answerer(response(output=2063), model_id="claude-haiku-5-5")
+    result = runner.run("question", [])
+    assert result.answer == "Complete answer."
+    assert client.chat.completions.create.call_count == 1
+    assert client.chat.completions.create.call_args.kwargs["max_tokens"] == 8192
+    assert result.token_summary["calls"] == 1
+    assert result.token_summary["output_tokens"] == 2063
