@@ -123,9 +123,12 @@ class WikiAnswerer:
         self.structured_output = (
             structured_output if structured_output is not None else provider in STRUCTURED_OUTPUT_PROVIDERS
         )
-        self._sonnet55 = self.model_id.split("/")[-1] == "claude-sonnet-5-5"
-        # Sonnet 5.5 shares this allowance between adaptive thinking and text.
-        self.max_tokens = max_tokens if max_tokens is not None else (8192 if self._sonnet55 else 2000)
+        self._extended_output_budget = self.model_id.split("/")[-1] in {
+            "claude-sonnet-5-5",
+            "claude-haiku-5-5",
+        }
+        # These models share the output allowance between thinking and text.
+        self.max_tokens = max_tokens if max_tokens is not None else (8192 if self._extended_output_budget else 2000)
 
     def _limit_kwargs(self, budget: int) -> dict[str, int]:
         # OpenAI's GPT-5 models reject max_tokens; reasoning counts toward this limit.
@@ -135,7 +138,7 @@ class WikiAnswerer:
         return {"response_format": ANSWER_RESPONSE_FORMAT} if self.structured_output else {}
 
     def _retry_budget(self, budget: int) -> int:
-        return max(budget, min(budget * 2, 16384)) if self._sonnet55 else budget
+        return max(budget, min(budget * 2, 16384)) if self._extended_output_budget else budget
 
     def _build_messages(self, question: str, pages: list[dict[str, Any]]) -> list[dict[str, str]]:
         return [
