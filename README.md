@@ -270,3 +270,7 @@ Run tests with:
 . .venv/bin/activate
 pytest -q
 ```
+
+## License
+
+Copyright (c) 2026 David Foster. The code is licensed under the [EUPL-1.2](LICENSE) and the wiki content under [CC BY-SA 4.0](LICENSE-CONTENT). EFSA source documents and other third-party material keep their own terms. See [NOTICE](NOTICE) for which files fall under which licence.
