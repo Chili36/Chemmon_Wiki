@@ -1,0 +1,27 @@
+ChemMon Wiki
+Copyright (c) 2026 David Foster
+
+This repository is licensed in two parts.
+
+Code: wiki_api/, tools/, tests/, .github/, Dockerfile, docker-compose.yml and
+  other source code, scripts and configuration.
+  European Union Public Licence v. 1.2 (EUPL-1.2); see LICENSE.
+
+Content: the wiki pages and documentation written for this project (wiki/, Markdown
+  at the top level and docs/), evals/ and reports/.
+  Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0);
+  see LICENSE-CONTENT.
+
+Not covered by either licence:
+- chemmon_docs/*.pdf are EFSA publications, (c) European Food Safety
+  Authority, reproduced with acknowledgement of the source, as EFSA permits.
+  Passages quoted from them in the wiki pages remain EFSA's.
+- chemmon_docs/datasets/rd-bridge/ is a copy of rd-bridge data; see its
+  DATA_SOURCES.md (CC BY 4.0 data contributions, European Commission and
+  EFSA sources under their own terms).
+- chemmon_docs/datasets/eu-annex-i/ comes from the European Commission's
+  EU Pesticides Database (DG SANTE), reused under the Commission's reuse policy.
+
+You must keep this notice and the copyright notices in redistributed copies,
+adaptations and derivative works, and credit the author when reusing content.
+This project is not affiliated with or endorsed by EFSA.
